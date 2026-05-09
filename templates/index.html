@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deteksi Emosi Wajah - Dual Model Analysis</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .model-card {
+            border-radius: 10px;
+            transition: transform 0.3s ease;
+        }
+        .model-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .consensus-badge {
+            font-size: 1.2rem;
+            padding: 10px;
+            border-radius: 10px;
+        }
+        .progress-bar {
+            transition: width 0.5s ease;
+        }
+        .nav-tabs .nav-link {
+            font-weight: bold;
+        }
+        .comparison-table td {
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1">
+                🎭 Deteksi Emosi Wajah - Dual Model (CNN + FER)
+            </span>
+            <div>
+                <a href="/laporan" class="btn btn-outline-light btn-sm">📊 Laporan</a>
+                <a href="/perbandingan" class="btn btn-outline-info btn-sm">📈 Perbandingan</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="alert alert-info">
+            <strong>🎯 Dual Model Analysis:</strong> Sistem menggunakan 2 model AI (CNN Custom & FER Library) untuk deteksi emosi yang lebih akurat.
+        </div>
+
+        <div class="row">
+            <div class="col-md-5">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5>📷 Input Gambar</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label">Pilih Gambar:</label>
+                            <input type="file" id="imageUpload" accept="image/jpeg,image/png,image/jpg" class="form-control">
+                        </div>
+                        <div id="previewContainer" class="text-center mt-3" style="display: none;">
+                            <img id="previewImage" style="max-width: 100%; border-radius: 10px;">
+                            <div class="mt-2">
+                                <button id="analyzeBtn" class="btn btn-success w-100">
+                                    🔍 Analisis dengan Dual Model
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-7">
+                <div id="result" style="display: none;">
+                    <!-- Hasil akan ditampilkan di sini -->
+                </div>
+                <div id="loading" style="display: none;" class="text-center">
+                    <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;"></div>
+                    <p class="mt-2">Menganalisis dengan 2 model AI...</p>
+                </div>
+                <div id="initialMessage" class="alert alert-info text-center">
+                    <h5>📸 Selamat Datang di Dual Model Emotion Detection!</h5>
+                    <p>Upload gambar wajah untuk analisis dengan:<br>
+                    🔬 Model CNN Custom + 🤖 Model FER Library</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const imageUpload = document.getElementById('imageUpload');
+        const previewContainer = document.getElementById('previewContainer');
+        const previewImage = document.getElementById('previewImage');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const resultDiv = document.getElementById('result');
+        const loadingDiv = document.getElementById('loading');
+        const initialMessage = document.getElementById('initialMessage');
+        
+        let currentImageData = null;
+        
+        imageUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    currentImageData = event.target.result;
+                    previewImage.src = currentImageData;
+                    previewContainer.style.display = 'block';
+                    initialMessage.style.display = 'none';
+                    resultDiv.style.display = 'none';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        analyzeBtn.addEventListener('click', () => {
+            if (!currentImageData) return;
+            
+            loadingDiv.style.display = 'block';
+            resultDiv.style.display = 'none';
+            initialMessage.style.display = 'none';
+            
+            fetch('/capture', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({image: currentImageData})
+            })
+            .then(response => response.json())
+            .then(data => {
+                loadingDiv.style.display = 'none';
+                if (data.success) {
+                    displayDualResult(data);
+                } else {
+                    resultDiv.innerHTML = `<div class="alert alert-danger">${data.message}</div>`;
+                    resultDiv.style.display = 'block';
+                }
+            })
+            .catch(error => {
+                loadingDiv.style.display = 'none';
+                resultDiv.innerHTML = `<div class="alert alert-danger">Error: ${error.message}</div>`;
+                resultDiv.style.display = 'block';
+            });
+        });
+        
+        function displayDualResult(data) {
+            const emojiMap = {
+                'senang': '😊', 'marah': '😠', 'sedih': '😢',
+                'terkejut': '😲', 'takut': '😨', 'normal': '😐'
+            };
+            
+            let html = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card model-card border-primary">
+                            <div class="card-header bg-primary text-white">
+                                <h5 class="mb-0">🔬 Model CNN Custom</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="text-center mb-3">
+                                    <h2>${emojiMap[data.cnn.emosi_utama]} ${data.cnn.emosi_utama.toUpperCase()}</h2>
+                                </div>
+                                ${generateProgressBars(data.cnn.persentase)}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card model-card border-success">
+                            <div class="card-header bg-success text-white">
+                                <h5 class="mb-0">🤖 Model FER Library</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="text-center mb-3">
+                                    <h2>${emojiMap[data.fer.emosi_utama]} ${data.fer.emosi_utama.toUpperCase()}</h2>
+                                </div>
+                                ${generateProgressBars(data.fer.persentase)}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card mt-3 border-warning">
+                    <div class="card-header bg-warning">
+                        <h5 class="mb-0">🎯 Hasil Konsensus</h5>
+                    </div>
+                    <div class="card-body text-center">
+                        <div class="consensus-badge bg-light">
+                            <h3>${emojiMap[data.konsensus.emosi]} ${data.konsensus.emosi.toUpperCase()}</h3>
+                            <p class="mb-0">Tingkat Keyakinan: <strong>${data.konsensus.keyakinan.toFixed(1)}%</strong></p>
+                            <small class="text-muted">Berdasarkan kesepakatan kedua model AI</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="alert alert-info mt-3">
+                    <small>✅ Data telah disimpan. <a href="/laporan">Lihat laporan lengkap →</a> | 
+                    <a href="/perbandingan">Bandingkan dengan data lain →</a></small>
+                </div>
+            `;
+            
+            resultDiv.innerHTML = html;
+            resultDiv.style.display = 'block';
+        }
+        
+        function generateProgressBars(persentase) {
+            const colors = {
+                'senang': 'bg-success', 'marah': 'bg-danger', 'sedih': 'bg-secondary',
+                'terkejut': 'bg-warning', 'takut': 'bg-info', 'normal': 'bg-primary'
+            };
+            
+            let html = '<div class="mt-2">';
+            for (const [emosi, persen] of Object.entries(persentase)) {
+                html += `
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between small">
+                            <span>${emosi.charAt(0).toUpperCase() + emosi.slice(1)}</span>
+                            <span>${persen.toFixed(1)}%</span>
+                        </div>
+                        <div class="progress" style="height: 20px;">
+                            <div class="progress-bar ${colors[emosi]}" role="progressbar" 
+                                style="width: ${persen}%" 
+                                aria-valuenow="${persen}" 
+                                aria-valuemin="0" 
+                                aria-valuemax="100">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            html += '</div>';
+            return html;
+        }
+    </script>
+</body>
+</html>
